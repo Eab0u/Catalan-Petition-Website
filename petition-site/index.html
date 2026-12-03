@@ -12,7 +12,7 @@
         var target =
           (params.has("code") && params.has("state")) || (params.has("error") && params.has("state"))
             ? "/api/auth/callback"
-            : params.has("signature_code") || params.has("result")
+            : params.has("signatureCode")
               ? "/api/sign/callback"
               : null;
         if (target) window.location.replace(target + window.location.search);

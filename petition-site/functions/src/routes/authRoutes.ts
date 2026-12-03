@@ -227,7 +227,9 @@ const signRouter = express.Router();
 // VALId redirects here after the user signs (or cancels/errors).
 // result: "OK" | "CANCEL" | "ERROR"
 signRouter.get("/callback", async (req, res) => {
-  const { result, signature_code: signatureCode } = req.query as Record<
+  // AOC's sign-page callback names these "signatureCode" and "state" (the
+  // latter carrying "OK"/"CANCEL"/"ERROR", not an OAuth state value).
+  const { state: result, signatureCode } = req.query as Record<
     string,
     string | undefined
   >;

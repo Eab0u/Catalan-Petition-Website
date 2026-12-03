@@ -116,16 +116,23 @@ export async function exchangeCodeForToken(
     throw new Error(`Token exchange failed ${res.status}: ${text}`);
   }
 
-  return res.json() as Promise<TokenResponse>;
+  const data = (await res.json()) as TokenResponse & { error?: string };
+  if (!data.access_token) {
+    throw new Error(`Token exchange returned no access_token: ${JSON.stringify(data)}`);
+  }
+  return data;
 }
 
 export async function getUserInfo(
   config: ValidConfig,
   accessToken: string
 ): Promise<UserInfo> {
-  const res = await fetch(`${config.baseUrl}/serveis-rest/getUserInfo`, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
+  // VALId's REST API is not OAuth-Bearer-based: it takes the access token as
+  // an explicit "AccessToken" parameter (query string for GET calls, an
+  // "accessToken" JSON body field for POST calls below), never an
+  // Authorization header.
+  const params = new URLSearchParams({ AccessToken: accessToken });
+  const res = await fetch(`${config.baseUrl}/serveis-rest/getUserInfo?${params}`);
 
   if (!res.ok) {
     const text = await res.text();
@@ -151,11 +158,10 @@ export async function initBasicSignature(
 ): Promise<InitSignatureResult> {
   const res = await fetch(`${config.baseUrl}/serveis-rest/initBasicSignature`, {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      "Content-Type": "application/json",
-    },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
+      accessToken,
+      redirectUri: config.signCallbackUri,
       documents: [
         {
           name: "peticio-ilp",
@@ -200,11 +206,8 @@ export async function getBasicSignature(
 ): Promise<GetSignatureResult> {
   const res = await fetch(`${config.baseUrl}/serveis-rest/getBasicSignature`, {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ signatureCode }),
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ accessToken, signatureCode }),
   });
 
   if (!res.ok) {

@@ -58,8 +58,6 @@ app.get("/api/counter", async (_req, res) => {
 export const api = onRequest(
   {
     region: "europe-west1",
-    vpcConnector: "valid-connector",
-    vpcConnectorEgressSettings: "ALL_TRAFFIC",
     secrets: [validClientSecret],
   },
   app
