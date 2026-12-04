@@ -21,6 +21,7 @@ import {
   splitSurnames,
   validClientSecret,
   ValidConfig,
+  UserInfo,
 } from "../validClient";
 import {
   createSession,
@@ -127,6 +128,20 @@ async function nifAlreadySigned(nifHash: string): Promise<boolean> {
   return !snap.empty;
 }
 
+// Phone number catches the same person signing twice under two different
+// legal IDs (e.g. an old NIE and a newer DNI after naturalization) — unlike
+// a NIF/NIE, idCAT Mòbil ties identity to one phone number at a time, so two
+// different people can't collide on it the way they could on a shared name.
+function hashPhone(userInfo: UserInfo): string | null {
+  if (!userInfo.phone) return null;
+  return sha256Hex(`${userInfo.prefix ?? ""}${userInfo.phone}`);
+}
+
+async function phoneAlreadySigned(phoneHash: string): Promise<boolean> {
+  const snap = await admin.firestore().collection("signed_phones").doc(phoneHash).get();
+  return snap.exists;
+}
+
 // ── Routes ────────────────────────────────────────────────────────────────────
 
 // GET /api/auth/start
@@ -195,7 +210,10 @@ router.get("/callback", async (req, res) => {
 
     // Dedup check before going further
     const nifHash = sha256Hex(userInfo.identifier.toUpperCase());
-    const duplicate = await nifAlreadySigned(nifHash);
+    const phoneHash = hashPhone(userInfo);
+    const duplicate =
+      (await nifAlreadySigned(nifHash)) ||
+      (phoneHash !== null && (await phoneAlreadySigned(phoneHash)));
     if (duplicate) {
       await deleteSession(state);
       return redirectToResult(res, "error", "ja_signat");
@@ -290,21 +308,32 @@ signRouter.get("/callback", async (req, res) => {
     // separately or a combined `surnames` string depending on registration.
     const { surname1, surname2 } = splitSurnames(userInfo);
 
-    // Dedup atomically: doc ID is the nifHash, and create() fails if it
-    // already exists. This closes the race that a query-then-add allows
-    // when two concurrent submissions for the same NIF interleave.
+    const phoneHash = hashPhone(userInfo);
+
+    // Dedup atomically: doc IDs are the nifHash (and phoneHash, if present),
+    // and transaction.create() fails the whole transaction if either already
+    // exists. This closes the race that a query-then-add allows when two
+    // concurrent submissions for the same NIF/phone interleave.
     try {
-      await db.collection("petitions").doc(nifHash).create({
-        nom: userInfo.name,
-        cognom1: surname1,
-        cognom2: surname2,
-        nif: userInfo.identifier.toUpperCase(),
-        nifHash,
-        assuranceLevel: userInfo.assuranceLevel,
-        method: "idcatmobil",
-        signatureCode,
-        evidencePath,
-        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      await db.runTransaction(async (tx) => {
+        tx.create(db.collection("petitions").doc(nifHash), {
+          nom: userInfo.name,
+          cognom1: surname1,
+          cognom2: surname2,
+          nif: userInfo.identifier.toUpperCase(),
+          nifHash,
+          assuranceLevel: userInfo.assuranceLevel,
+          method: "idcatmobil",
+          signatureCode,
+          evidencePath,
+          createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
+        if (phoneHash !== null) {
+          tx.create(db.collection("signed_phones").doc(phoneHash), {
+            nifHash,
+            createdAt: admin.firestore.FieldValue.serverTimestamp(),
+          });
+        }
       });
     } catch (err) {
       if ((err as { code?: number }).code === 6 /* ALREADY_EXISTS */) {
