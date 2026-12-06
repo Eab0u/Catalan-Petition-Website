@@ -5,15 +5,28 @@ const API_BASE = import.meta.env.DEV ? (import.meta.env.VITE_API_BASE as string)
 export default function PetitionForm() {
   const [consent, setConsent] = useState(false);
   const [consentError, setConsentError] = useState(false);
+  const [nif, setNif] = useState("");
+  const [municipi, setMunicipi] = useState("");
+  const [domicili, setDomicili] = useState("");
+  const [fieldsError, setFieldsError] = useState(false);
 
   const handleSign = (e: React.MouseEvent) => {
-    if (!consent) {
+    const fieldsOk = nif.trim() && municipi.trim() && domicili.trim();
+    if (!consent || !fieldsOk) {
       e.preventDefault();
-      setConsentError(true);
+      setConsentError(!consent);
+      setFieldsError(!fieldsOk);
       return;
     }
     setConsentError(false);
-    window.location.href = `${API_BASE}/api/auth/start?consent=true`;
+    setFieldsError(false);
+    const params = new URLSearchParams({
+      consent: "true",
+      nif: nif.trim(),
+      municipi: municipi.trim(),
+      domicili: domicili.trim(),
+    });
+    window.location.href = `${API_BASE}/api/auth/start?${params}`;
   };
 
   return (
@@ -95,6 +108,38 @@ export default function PetitionForm() {
             <li>Signa el text de la ILP electrònicament.</li>
             <li>Seràs redirigit aquí amb la confirmació.</li>
           </ol>
+        </section>
+
+        {/* Self-reported fields — DNI/NIE/Passaport is checked against the
+            verified idCAT Mòbil identity after authentication; municipi and
+            domicili aren't available from idCAT and are taken as given. */}
+        <section className="mb-6 space-y-3">
+          <input
+            type="text"
+            placeholder="DNI/NIE/Passaport"
+            value={nif}
+            onChange={(e) => setNif(e.target.value)}
+            className="w-full rounded-lg px-3 py-2 bg-white/80 dark:bg-black/30 border border-black/40 dark:border-white/20 text-black dark:text-white placeholder:text-neutral-500 dark:placeholder:text-gray-500"
+          />
+          <input
+            type="text"
+            placeholder="Municipi de residència"
+            value={municipi}
+            onChange={(e) => setMunicipi(e.target.value)}
+            className="w-full rounded-lg px-3 py-2 bg-white/80 dark:bg-black/30 border border-black/40 dark:border-white/20 text-black dark:text-white placeholder:text-neutral-500 dark:placeholder:text-gray-500"
+          />
+          <input
+            type="text"
+            placeholder="Domicili"
+            value={domicili}
+            onChange={(e) => setDomicili(e.target.value)}
+            className="w-full rounded-lg px-3 py-2 bg-white/80 dark:bg-black/30 border border-black/40 dark:border-white/20 text-black dark:text-white placeholder:text-neutral-500 dark:placeholder:text-gray-500"
+          />
+          {fieldsError && (
+            <p className="text-red-600 dark:text-red-400">
+              Cal omplir el DNI/NIE/Passaport, el municipi i el domicili.
+            </p>
+          )}
         </section>
 
         {/* Consent checkbox */}

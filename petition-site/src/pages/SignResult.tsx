@@ -9,6 +9,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   sessio_expirada: "La sessió ha expirat. Torna a intentar-ho.",
   sessio_invalida: "Sessió invàlida. Torna a intentar-ho.",
   consent_required: "Has d'acceptar el tractament de dades per signar.",
+  dades_requerides: "Falten dades obligatòries del formulari.",
+  dni_no_coincideix: "El DNI/NIE introduït no coincideix amb el del teu idCAT Mòbil.",
   massa_peticions: "S'han realitzat massa intents des d'aquesta adreça IP. Torna-ho a provar d'aquí a una hora.",
   params_invalids: "Paràmetres invàlids rebuts del servei de signatura.",
   signatura_fallida: "El servei de signatura ha retornat un error.",

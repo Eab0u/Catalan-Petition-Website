@@ -160,10 +160,20 @@ router.get("/start", async (req, res) => {
       return redirectToResult(res, "error", "consent_required");
     }
 
+    const { nif, municipi, domicili } = req.query as Record<string, string | undefined>;
+    if (!nif?.trim() || !municipi?.trim() || !domicili?.trim()) {
+      return redirectToResult(res, "error", "dades_requerides");
+    }
+
     const config = getValidConfig();
     const state = crypto.randomBytes(32).toString("hex");
 
-    await createSession(state, true);
+    await createSession(state, {
+      consent: true,
+      nifPre: nif.trim().toUpperCase(),
+      municipi: municipi.trim(),
+      domicili: domicili.trim(),
+    });
 
     const authUrl = buildAuthUrl(config, state);
     return res.redirect(authUrl);
@@ -207,6 +217,13 @@ router.get("/callback", async (req, res) => {
     const accessToken = tokenResp.access_token;
 
     const userInfo = await getUserInfo(config, accessToken);
+
+    // The pre-form's self-reported ID must match the idCAT-verified one —
+    // otherwise the person who filled the form isn't who just authenticated.
+    if (userInfo.identifier.toUpperCase() !== session.nifPre) {
+      await deleteSession(state);
+      return redirectToResult(res, "error", "dni_no_coincideix");
+    }
 
     // Dedup check before going further
     const nifHash = sha256Hex(userInfo.identifier.toUpperCase());
@@ -322,6 +339,8 @@ signRouter.get("/callback", async (req, res) => {
           cognom2: surname2,
           nif: userInfo.identifier.toUpperCase(),
           nifHash,
+          municipi: session.municipi,
+          domicili: session.domicili,
           assuranceLevel: userInfo.assuranceLevel,
           method: "idcatmobil",
           signatureCode,

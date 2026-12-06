@@ -11,6 +11,13 @@ export interface Session {
   createdAt: number;
   expiresAt: number;
   consent: boolean;
+  // Self-reported on the pre-form, before idCAT Mòbil auth. nifPre is checked
+  // against VALId's verified identifier at /api/auth/callback; municipi and
+  // domicili aren't verifiable (VALId doesn't return them) and are carried
+  // through as-is into the final petition record.
+  nifPre: string;
+  municipi: string;
+  domicili: string;
   accessToken?: string;
   userInfo?: UserInfo;
   signatureCode?: string;
@@ -21,14 +28,17 @@ function col(): admin.firestore.CollectionReference {
   return admin.firestore().collection("sessions");
 }
 
-export async function createSession(state: string, consent: boolean): Promise<void> {
+export async function createSession(
+  state: string,
+  data: { consent: boolean; nifPre: string; municipi: string; domicili: string }
+): Promise<void> {
   const now = Date.now();
   const session: Session = {
     state,
     createdAt: now,
     expiresAt: now + SESSION_TTL_MS,
-    consent,
     status: "pending_auth",
+    ...data,
   };
   await col().doc(state).set(session);
 }
