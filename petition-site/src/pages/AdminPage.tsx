@@ -53,7 +53,7 @@ export default function AdminPage() {
     setDownloading(true);
     try {
       const token = await user.getIdToken(true);
-      const res = await fetch(`${API_BASE}/api/admin/export.csv`, {
+      const res = await fetch(`${API_BASE}/api/admin/export.xlsx`, {
         headers: { Authorization: `Bearer ${token}` },
       });
 
@@ -70,12 +70,12 @@ export default function AdminPage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `peticions-${Date.now()}.csv`;
+      a.download = `peticions-${Date.now()}.xlsx`;
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
       console.error("Export error:", err);
-      setAuthError("Error en descarregar el CSV. Torna-ho a provar.");
+      setAuthError("Error en descarregar l'Excel. Torna-ho a provar.");
     } finally {
       setDownloading(false);
     }
@@ -159,9 +159,9 @@ export default function AdminPage() {
               <div className="rounded-xl border border-black/20 dark:border-white/20 bg-neutral-100/60 dark:bg-white/5 p-4 space-y-3">
                 <h2 className="font-semibold text-sm">Exportació de dades</h2>
                 <p className="text-xs text-neutral-600 dark:text-gray-400 leading-relaxed">
-                  Descarrega un CSV amb totes les signatures registrades. Inclou
-                  nom, cognoms, NIF verificat, nivell d'autenticació, codi de
-                  signatura i ruta de l'evidència XAdES-T.
+                  Descarrega un Excel amb totes les signatures registrades. Inclou
+                  nom, cognoms, NIF verificat, municipi, domicili, nivell
+                  d'autenticació, codi de signatura i ruta de l'evidència XAdES-T.
                 </p>
                 <button
                   onClick={handleExport}
@@ -174,7 +174,7 @@ export default function AdminPage() {
                     disabled:opacity-50 disabled:cursor-not-allowed
                   "
                 >
-                  {downloading ? "Descarregant..." : "Descarregar CSV de signatures"}
+                  {downloading ? "Descarregant..." : "Descarregar Excel de signatures"}
                 </button>
               </div>
             </div>

@@ -10,6 +10,7 @@
 
 import express from "express";
 import * as admin from "firebase-admin";
+import ExcelJS from "exceljs";
 
 const router = express.Router();
 
@@ -43,9 +44,10 @@ async function verifyAdmin(req: express.Request, res: express.Response): Promise
   return decoded.uid;
 }
 
-// GET /api/admin/export.csv
-// Streams a CSV of all petition records. Excludes internal hash fields.
-router.get("/export.csv", async (req, res) => {
+// GET /api/admin/export.xlsx
+// Streams a formatted Excel workbook of all petition records. Excludes
+// internal hash fields.
+router.get("/export.xlsx", async (req, res) => {
   const uid = await verifyAdmin(req, res);
   if (!uid) return;
 
@@ -53,36 +55,24 @@ router.get("/export.csv", async (req, res) => {
     const db = admin.firestore();
     const snap = await db.collection("petitions").orderBy("createdAt").get();
 
-    const headers = [
-      "nom",
-      "cognom1",
-      "cognom2",
-      "nif",
-      "municipi",
-      "domicili",
-      "assuranceLevel",
-      "method",
-      "signatureCode",
-      "evidencePath",
-      "createdAt",
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet("Peticions");
+
+    sheet.columns = [
+      { header: "Nom", key: "nom", width: 18 },
+      { header: "Cognom 1", key: "cognom1", width: 18 },
+      { header: "Cognom 2", key: "cognom2", width: 18 },
+      { header: "NIF/NIE", key: "nif", width: 14 },
+      { header: "Municipi", key: "municipi", width: 20 },
+      { header: "Domicili", key: "domicili", width: 30 },
+      { header: "Nivell de garantia", key: "assuranceLevel", width: 16 },
+      { header: "Mètode", key: "method", width: 12 },
+      { header: "Codi de signatura", key: "signatureCode", width: 26 },
+      { header: "Ruta evidència", key: "evidencePath", width: 30 },
+      { header: "Data", key: "createdAt", width: 22 },
     ];
-
-    const escape = (v: unknown): string => {
-      const s = v == null ? "" : String(v);
-      // Wrap in quotes if the value contains a comma, quote, or newline
-      if (s.includes(",") || s.includes('"') || s.includes("\n")) {
-        return `"${s.replace(/"/g, '""')}"`;
-      }
-      return s;
-    };
-
-    res.setHeader("Content-Type", "text/csv; charset=utf-8");
-    res.setHeader(
-      "Content-Disposition",
-      `attachment; filename="peticions-${Date.now()}.csv"`
-    );
-
-    res.write(headers.join(",") + "\n");
+    sheet.getRow(1).font = { bold: true };
+    sheet.views = [{ state: "frozen", ySplit: 1 }];
 
     snap.forEach((doc) => {
       const d = doc.data() as Record<string, unknown>;
@@ -91,22 +81,31 @@ router.get("/export.csv", async (req, res) => {
           ? (d.createdAt as admin.firestore.Timestamp).toDate().toISOString()
           : "";
 
-      const row = [
-        escape(d.nom),
-        escape(d.cognom1),
-        escape(d.cognom2),
-        escape(d.nif),
-        escape(d.municipi),
-        escape(d.domicili),
-        escape(d.assuranceLevel),
-        escape(d.method),
-        escape(d.signatureCode),
-        escape(d.evidencePath),
-        escape(createdAt),
-      ].join(",");
-      res.write(row + "\n");
+      sheet.addRow({
+        nom: d.nom,
+        cognom1: d.cognom1,
+        cognom2: d.cognom2,
+        nif: d.nif,
+        municipi: d.municipi,
+        domicili: d.domicili,
+        assuranceLevel: d.assuranceLevel,
+        method: d.method,
+        signatureCode: d.signatureCode,
+        evidencePath: d.evidencePath,
+        createdAt,
+      });
     });
 
+    res.setHeader(
+      "Content-Type",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    );
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="peticions-${Date.now()}.xlsx"`
+    );
+
+    await workbook.xlsx.write(res);
     res.end();
   } catch (err) {
     console.error("export.csv error:", err);
